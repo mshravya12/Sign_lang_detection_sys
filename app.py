@@ -50,6 +50,7 @@ class ISLApp(ctk.CTk):
         self.hold_duration = 1.0
         self.release_duration = 0.5
         self.speaking = False
+        self.pending_letter = ''
         self.reset_capture()
         self.build_ui()
         self.protocol('WM_DELETE_WINDOW', self.close_app)
@@ -59,6 +60,20 @@ class ISLApp(ctk.CTk):
         self.stable_since = None
         self.last_added_letter = ''
         self.no_hand_since = None
+
+    def reset_confirmation(self):
+        self.pending_letter = ''
+        if hasattr(self, 'pending_label'):
+            self.pending_label.configure(text='-')
+        if hasattr(self, 'accept_button'):
+            self.accept_button.configure(state='disabled')
+        if hasattr(self, 'reject_button'):
+            self.reject_button.configure(state='disabled')
+        if hasattr(self, 'confirm_status'):
+            if hasattr(self, 'confirm_switch') and self.confirm_switch.get():
+                self.confirm_status.configure(text='Ready — hold sign 1s', text_color='#94A3B8')
+            else:
+                self.confirm_status.configure(text='Confirmation: Off', text_color='#64748B')
 
     def build_ui(self):
         # Dark Navy + Blue + Cyan theme palette
@@ -153,7 +168,7 @@ class ISLApp(ctk.CTk):
 
         self.textbox = ctk.CTkTextbox(
             bottom,
-            height=84,
+            height=76,
             font=('Segoe UI', 22),
             wrap='word',
             fg_color=inset_bg,
@@ -288,7 +303,7 @@ class ISLApp(ctk.CTk):
             text='Detected Alphabet',
             font=('Segoe UI', 17, 'bold'),
             text_color=text_primary,
-        ).pack(pady=(10, 6))
+        ).pack(pady=(8, 4))
 
         pred_card = ctk.CTkFrame(
             right,
@@ -297,21 +312,85 @@ class ISLApp(ctk.CTk):
             border_width=1,
             border_color=border_subtle,
         )
-        pred_card.pack(fill='x', padx=16, pady=(0, 8))
+        pred_card.pack(fill='x', padx=16, pady=(0, 6))
         self.prediction = ctk.CTkLabel(
             pred_card,
             text='-',
-            font=('Segoe UI', 58, 'bold'),
+            font=('Segoe UI', 52, 'bold'),
             text_color='#4ADE80',
         )
-        self.prediction.pack(pady=(6, 0))
+        self.prediction.pack(pady=(4, 0))
         self.status = ctk.CTkLabel(
             pred_card,
             text='Waiting for camera',
             font=('Segoe UI', 12, 'bold'),
             text_color=text_secondary,
         )
-        self.status.pack(pady=(0, 8))
+        self.status.pack(pady=(0, 6))
+
+        confirm_card = ctk.CTkFrame(
+            right,
+            fg_color=subcard_bg,
+            corner_radius=10,
+            border_width=1,
+            border_color=border_subtle,
+        )
+        confirm_card.pack(fill='x', padx=16, pady=(0, 6))
+        confirm_top = ctk.CTkFrame(confirm_card, fg_color='transparent')
+        confirm_top.pack(fill='x', padx=12, pady=(6, 4))
+        ctk.CTkLabel(
+            confirm_top,
+            text='Pending:',
+            font=('Segoe UI', 12, 'bold'),
+            text_color=text_secondary,
+        ).pack(side='left')
+        self.pending_label = ctk.CTkLabel(
+            confirm_top,
+            text='-',
+            font=('Segoe UI', 20, 'bold'),
+            text_color=accent_cyan_bright,
+        )
+        self.pending_label.pack(side='left', padx=(6, 0))
+        self.confirm_status = ctk.CTkLabel(
+            confirm_top,
+            text='Confirmation: Off',
+            font=('Segoe UI', 11, 'bold'),
+            text_color=text_muted,
+        )
+        self.confirm_status.pack(side='right')
+
+        confirm_btns = ctk.CTkFrame(confirm_card, fg_color='transparent')
+        confirm_btns.pack(fill='x', padx=12, pady=(0, 8))
+        confirm_btns.grid_columnconfigure(0, weight=1)
+        confirm_btns.grid_columnconfigure(1, weight=1)
+        self.accept_button = ctk.CTkButton(
+            confirm_btns,
+            text='Accept Letter',
+            command=self.accept_letter,
+            state='disabled',
+            height=30,
+            corner_radius=8,
+            font=('Segoe UI', 12, 'bold'),
+            fg_color='#059669',
+            hover_color='#047857',
+            text_color='#FFFFFF',
+            text_color_disabled=text_muted,
+        )
+        self.accept_button.grid(row=0, column=0, sticky='ew', padx=(0, 4))
+        self.reject_button = ctk.CTkButton(
+            confirm_btns,
+            text='Reject Letter',
+            command=self.reject_letter,
+            state='disabled',
+            height=30,
+            corner_radius=8,
+            font=('Segoe UI', 12, 'bold'),
+            fg_color='#B91C1C',
+            hover_color='#991B1B',
+            text_color='#FFFFFF',
+            text_color_disabled=text_muted,
+        )
+        self.reject_button.grid(row=0, column=1, sticky='ew', padx=(4, 0))
 
         self.progress = ctk.CTkProgressBar(
             right,
@@ -321,7 +400,7 @@ class ISLApp(ctk.CTk):
             progress_color=accent_cyan,
             border_width=0,
         )
-        self.progress.pack(fill='x', padx=20, pady=(2, 8))
+        self.progress.pack(fill='x', padx=20, pady=(0, 6))
         self.progress.set(0)
 
         metrics_card = ctk.CTkFrame(
@@ -331,7 +410,7 @@ class ISLApp(ctk.CTk):
             border_width=1,
             border_color=border_soft,
         )
-        metrics_card.pack(fill='x', padx=16, pady=(0, 8))
+        metrics_card.pack(fill='x', padx=16, pady=(0, 6))
         self.details = ctk.CTkLabel(
             metrics_card,
             text='Hands: 0 | FPS: 0',
@@ -339,7 +418,7 @@ class ISLApp(ctk.CTk):
             text_color=text_secondary,
             justify='center',
         )
-        self.details.pack(pady=6)
+        self.details.pack(pady=4)
 
         controls_card = ctk.CTkFrame(
             right,
@@ -348,7 +427,7 @@ class ISLApp(ctk.CTk):
             border_width=1,
             border_color=border_soft,
         )
-        controls_card.pack(fill='x', padx=16, pady=(0, 8))
+        controls_card.pack(fill='x', padx=16, pady=(0, 6))
         self.auto_switch = ctk.CTkSwitch(
             controls_card,
             text='Automatic letter capture',
@@ -360,7 +439,7 @@ class ISLApp(ctk.CTk):
             button_color=text_primary,
             button_hover_color=accent_cyan_bright,
         )
-        self.auto_switch.pack(anchor='w', padx=14, pady=(8, 4))
+        self.auto_switch.pack(anchor='w', padx=14, pady=(6, 3))
         self.auto_switch.select()
         self.slot_switch = ctk.CTkSwitch(
             controls_card,
@@ -372,15 +451,27 @@ class ISLApp(ctk.CTk):
             button_color=text_primary,
             button_hover_color='#60A5FA',
         )
-        self.slot_switch.pack(anchor='w', padx=14, pady=(4, 8))
+        self.slot_switch.pack(anchor='w', padx=14, pady=(3, 3))
         self.slot_switch.select()
+        self.confirm_switch = ctk.CTkSwitch(
+            controls_card,
+            text='Letter Confirmation Mode',
+            command=self.toggle_confirm,
+            font=('Segoe UI', 13),
+            text_color='#E2E8F0',
+            fg_color='#1E293B',
+            progress_color=accent_cyan,
+            button_color=text_primary,
+            button_hover_color=accent_cyan_bright,
+        )
+        self.confirm_switch.pack(anchor='w', padx=14, pady=(3, 6))
 
         self.add_button = ctk.CTkButton(
             right,
             text='Add Letter Manually',
             command=self.add_letter,
             state='disabled',
-            height=36,
+            height=34,
             corner_radius=9,
             font=('Segoe UI', 13, 'bold'),
             fg_color=accent_blue,
@@ -388,7 +479,7 @@ class ISLApp(ctk.CTk):
             text_color=text_primary,
             text_color_disabled=text_muted,
         )
-        self.add_button.pack(fill='x', padx=16, pady=(0, 6))
+        self.add_button.pack(fill='x', padx=16, pady=(0, 4))
 
         ctk.CTkLabel(
             right,
@@ -397,7 +488,7 @@ class ISLApp(ctk.CTk):
             text_color=text_muted,
             wraplength=300,
             justify='center',
-        ).pack(pady=(0, 8))
+        ).pack(pady=(0, 6))
 
         panel.pack(fill='both', expand=True, padx=14, pady=2)
         self.bind('<Return>', lambda event: self.add_letter())
@@ -406,6 +497,39 @@ class ISLApp(ctk.CTk):
     def toggle_auto(self):
         self.reset_capture()
         self.progress.set(0)
+
+    def toggle_confirm(self):
+        self.reset_capture()
+        self.reset_confirmation()
+        self.progress.set(0)
+
+    def accept_letter(self):
+        letter = self.pending_letter
+        if not letter:
+            return
+        self.pending_letter = ''
+        self.accept_button.configure(state='disabled')
+        self.reject_button.configure(state='disabled')
+        self.recognized_text += letter
+        self.last_added_letter = letter
+        self.update_text()
+        self.stable_letter = ''
+        self.stable_since = None
+        self.pending_label.configure(text='-')
+        self.confirm_status.configure(text=f'Accepted: {letter}', text_color='#4ADE80')
+
+    def reject_letter(self):
+        letter = self.pending_letter
+        if not letter:
+            return
+        self.pending_letter = ''
+        self.accept_button.configure(state='disabled')
+        self.reject_button.configure(state='disabled')
+        self.last_added_letter = letter
+        self.stable_letter = ''
+        self.stable_since = None
+        self.pending_label.configure(text='-')
+        self.confirm_status.configure(text=f'Rejected: {letter}', text_color='#F87171')
 
     def start_camera(self):
         if self.running:
@@ -450,6 +574,7 @@ class ISLApp(ctk.CTk):
             self.cap = None
         self.history.clear()
         self.reset_capture()
+        self.reset_confirmation()
         self.current_letter = ''
         self.video.configure(image='', text='Camera is OFF')
         self.video.image = None
@@ -488,7 +613,8 @@ class ISLApp(ctk.CTk):
 
     def automatic_capture(self, hand_count):
         self.progress.set(0)
-        if not self.auto_switch.get():
+        confirm_mode = bool(self.confirm_switch.get())
+        if not self.auto_switch.get() and not confirm_mode:
             return
         now = time.monotonic()
         if hand_count == 0:
@@ -500,6 +626,9 @@ class ISLApp(ctk.CTk):
             self.stable_since = None
             return
         self.no_hand_since = None
+        if confirm_mode and self.pending_letter:
+            self.progress.set(1)
+            return
         letter = self.current_letter
         if not letter:
             self.stable_letter = ''
@@ -516,10 +645,18 @@ class ISLApp(ctk.CTk):
         elapsed = now - self.stable_since
         self.progress.set(min(1, elapsed / self.hold_duration))
         if elapsed >= self.hold_duration:
-            self.recognized_text += letter
-            self.last_added_letter = letter
-            self.update_text()
-            self.status.configure(text=f'Captured: {letter}')
+            if confirm_mode:
+                self.pending_letter = letter
+                self.last_added_letter = letter
+                self.pending_label.configure(text=letter)
+                self.confirm_status.configure(text=f'Pending: {letter}', text_color='#FACC15')
+                self.accept_button.configure(state='normal')
+                self.reject_button.configure(state='normal')
+            else:
+                self.recognized_text += letter
+                self.last_added_letter = letter
+                self.update_text()
+                self.status.configure(text=f'Captured: {letter}')
 
     def update_frame(self):
         self.after_id = None
