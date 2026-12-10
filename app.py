@@ -36,8 +36,9 @@ class ISLApp(ctk.CTk):
     def __init__(self):
         super().__init__()
         self.title('SignBridge - Real-Time ISL Recognition')
-        self.geometry(f'{min(1100, self.winfo_screenwidth()-60)}x{min(700, self.winfo_screenheight()-100)}')
+        self.geometry(f'{min(1140, self.winfo_screenwidth()-60)}x{min(740, self.winfo_screenheight()-80)}')
         self.minsize(720, 480)
+        self.configure(fg_color='#070D19')
         self.detector = vision.HandLandmarker.create_from_options(options)
         self.cap = None
         self.running = False
@@ -60,54 +61,345 @@ class ISLApp(ctk.CTk):
         self.no_hand_since = None
 
     def build_ui(self):
-        ctk.CTkLabel(self, text='SignBridge', font=('Arial', 32, 'bold')).pack(pady=(12, 0))
-        ctk.CTkLabel(self, text='Real-Time Indian Sign Language Recognition').pack(pady=(0, 10))
-        panel = ctk.CTkFrame(self)
-        # Pack the expanding camera panel after the fixed text section.
+        # Dark Navy + Blue + Cyan theme palette
+        navy_header = '#0B1324'
+        card_bg = '#0F172A'
+        inset_bg = '#081020'
+        subcard_bg = '#111C33'
+        border_subtle = '#1E3A5F'
+        border_soft = '#172A46'
+        text_primary = '#F8FAFC'
+        text_secondary = '#94A3B8'
+        text_muted = '#64748B'
+        accent_blue = '#2563EB'
+        accent_blue_hover = '#1D4ED8'
+        accent_cyan = '#06B6D4'
+        accent_cyan_bright = '#22D3EE'
+
+        # Top Branding & Status Header
+        header = ctk.CTkFrame(
+            self,
+            fg_color=navy_header,
+            corner_radius=12,
+            border_width=1,
+            border_color=border_subtle,
+        )
+        header.pack(side='top', fill='x', padx=14, pady=(10, 4))
+
+        brand_box = ctk.CTkFrame(header, fg_color='transparent')
+        brand_box.pack(side='left', padx=16, pady=8)
+
+        title_row = ctk.CTkFrame(brand_box, fg_color='transparent')
+        title_row.pack(anchor='w')
+        ctk.CTkLabel(
+            title_row,
+            text='SignBridge',
+            font=('Segoe UI', 26, 'bold'),
+            text_color=text_primary,
+        ).pack(side='left')
+        ctk.CTkLabel(
+            title_row,
+            text='ISL A–Z',
+            font=('Segoe UI', 11, 'bold'),
+            text_color=accent_cyan_bright,
+            fg_color='#0E3A5C',
+            corner_radius=6,
+            padx=8,
+            pady=2,
+        ).pack(side='left', padx=(10, 0))
+        ctk.CTkLabel(
+            brand_box,
+            text='Real-Time Indian Sign Language Recognition',
+            font=('Segoe UI', 12),
+            text_color=text_secondary,
+        ).pack(anchor='w', pady=(1, 0))
+
+        self.camera_badge = ctk.CTkLabel(
+            header,
+            text='● Camera Inactive',
+            font=('Segoe UI', 12, 'bold'),
+            text_color=text_secondary,
+            fg_color='#13203B',
+            corner_radius=999,
+            padx=14,
+            pady=6,
+        )
+        self.camera_badge.pack(side='right', padx=16)
+
+        # Bottom Recognized Text Card (packed before expanding main panel)
+        bottom = ctk.CTkFrame(
+            self,
+            fg_color=card_bg,
+            corner_radius=14,
+            border_width=1,
+            border_color=border_subtle,
+        )
+        bottom.pack(side='bottom', fill='x', padx=14, pady=(4, 12))
+
+        bottom_header = ctk.CTkFrame(bottom, fg_color='transparent')
+        bottom_header.pack(fill='x', padx=16, pady=(10, 4))
+        ctk.CTkLabel(
+            bottom_header,
+            text='Recognized Text',
+            font=('Segoe UI', 16, 'bold'),
+            text_color=text_primary,
+        ).pack(side='left')
+        ctk.CTkLabel(
+            bottom_header,
+            text='Enter: Add Letter  •  Space: Add Space',
+            font=('Segoe UI', 11),
+            text_color=text_muted,
+        ).pack(side='right')
+
+        self.textbox = ctk.CTkTextbox(
+            bottom,
+            height=84,
+            font=('Segoe UI', 22),
+            wrap='word',
+            fg_color=inset_bg,
+            border_width=1,
+            border_color=border_subtle,
+            corner_radius=10,
+            text_color=text_primary,
+            scrollbar_button_color=border_subtle,
+            scrollbar_button_hover_color=accent_blue,
+        )
+        self.textbox.pack(fill='x', padx=16, pady=(2, 8))
+        self.textbox.configure(state='disabled')
+
+        buttons = ctk.CTkFrame(bottom, fg_color='transparent')
+        buttons.pack(pady=(0, 10))
+        button_styles = {
+            'Space': ('#1E293B', '#334155', '#E2E8F0', '#334155'),
+            'Backspace': ('#1E293B', '#334155', '#E2E8F0', '#334155'),
+            'Clear Text': ('#2A1215', '#7F1D1D', '#FCA5A5', '#7F1D1D'),
+            'Speak Text': ('#0284C7', '#0369A1', '#F8FAFC', '#0EA5E9'),
+        }
+        for label, command in [
+            ('Space', self.add_space),
+            ('Backspace', self.backspace),
+            ('Clear Text', self.clear_text),
+            ('Speak Text', self.speak_text),
+        ]:
+            fg, hov, txt, brd = button_styles[label]
+            ctk.CTkButton(
+                buttons,
+                text=label,
+                command=command,
+                width=130,
+                height=34,
+                corner_radius=8,
+                font=('Segoe UI', 13, 'bold'),
+                fg_color=fg,
+                hover_color=hov,
+                text_color=txt,
+                border_width=1,
+                border_color=brd,
+            ).pack(side='left', padx=6)
+
+        # Main Split Workspace
+        panel = ctk.CTkFrame(self, fg_color='transparent')
         panel.grid_columnconfigure(0, weight=3)
         panel.grid_columnconfigure(1, weight=2)
         panel.grid_rowconfigure(0, weight=1)
-        left = ctk.CTkFrame(panel)
-        left.grid(row=0, column=0, sticky='nsew', padx=8, pady=8)
-        right = ctk.CTkFrame(panel)
-        right.grid(row=0, column=1, sticky='nsew', padx=8, pady=8)
-        ctk.CTkLabel(left, text='Live Webcam', font=('Arial', 20, 'bold')).pack(pady=8)
-        self.video = ctk.CTkLabel(left, text='Camera is OFF', fg_color='#101820', corner_radius=8)
-        self.video.pack(side='top', fill='both', expand=True, padx=10, pady=5)
+
+        left = ctk.CTkFrame(
+            panel,
+            fg_color=card_bg,
+            corner_radius=14,
+            border_width=1,
+            border_color=border_subtle,
+        )
+        left.grid(row=0, column=0, sticky='nsew', padx=(0, 7), pady=4)
+
+        right = ctk.CTkFrame(
+            panel,
+            fg_color=card_bg,
+            corner_radius=14,
+            border_width=1,
+            border_color=border_subtle,
+        )
+        right.grid(row=0, column=1, sticky='nsew', padx=(7, 0), pady=4)
+
+        # Left Panel: Webcam Preview
+        left_header = ctk.CTkFrame(left, fg_color='transparent')
+        left_header.pack(fill='x', padx=16, pady=(10, 4))
+        ctk.CTkLabel(
+            left_header,
+            text='Live Webcam',
+            font=('Segoe UI', 17, 'bold'),
+            text_color=text_primary,
+        ).pack(side='left')
+        ctk.CTkLabel(
+            left_header,
+            text='MediaPipe Landmarks',
+            font=('Segoe UI', 11),
+            text_color='#38BDF8',
+        ).pack(side='right')
+
         controls = ctk.CTkFrame(left, fg_color='transparent')
-        controls.pack(side='bottom', pady=4, before=self.video)
-        ctk.CTkButton(controls, text='Start Camera', command=self.start_camera, fg_color='#15803D').pack(side='left', padx=5)
-        ctk.CTkButton(controls, text='Stop Camera', command=self.stop_camera, fg_color='#B91C1C').pack(side='left', padx=5)
-        ctk.CTkLabel(right, text='Detected Alphabet', font=('Arial', 22, 'bold')).pack(pady=10)
-        self.prediction = ctk.CTkLabel(right, text='-', font=('Arial', 58, 'bold'), text_color='#4ADE80')
-        self.prediction.pack()
-        self.status = ctk.CTkLabel(right, text='Waiting for camera')
-        self.status.pack(pady=4)
-        self.details = ctk.CTkLabel(right, text='Hands: 0 | FPS: 0')
-        self.details.pack(pady=4)
-        self.progress = ctk.CTkProgressBar(right)
-        self.progress.pack(fill='x', padx=25, pady=8)
+        controls.pack(side='bottom', pady=(4, 12))
+        ctk.CTkButton(
+            controls,
+            text='Start Camera',
+            command=self.start_camera,
+            fg_color='#059669',
+            hover_color='#047857',
+            text_color='#FFFFFF',
+            width=145,
+            height=36,
+            corner_radius=9,
+            font=('Segoe UI', 13, 'bold'),
+        ).pack(side='left', padx=6)
+        ctk.CTkButton(
+            controls,
+            text='Stop Camera',
+            command=self.stop_camera,
+            fg_color='#B91C1C',
+            hover_color='#991B1B',
+            text_color='#FFFFFF',
+            width=145,
+            height=36,
+            corner_radius=9,
+            font=('Segoe UI', 13, 'bold'),
+        ).pack(side='left', padx=6)
+
+        video_frame = ctk.CTkFrame(
+            left,
+            fg_color='#060C18',
+            corner_radius=12,
+            border_width=1,
+            border_color=border_soft,
+        )
+        video_frame.pack(side='top', fill='both', expand=True, padx=14, pady=(4, 8))
+        self.video = ctk.CTkLabel(
+            video_frame,
+            text='Camera is OFF',
+            font=('Segoe UI', 16, 'bold'),
+            text_color=text_muted,
+            fg_color='#060C18',
+            corner_radius=10,
+        )
+        self.video.pack(fill='both', expand=True, padx=4, pady=4)
+
+        # Right Panel: Detected Alphabet & Controls
+        ctk.CTkLabel(
+            right,
+            text='Detected Alphabet',
+            font=('Segoe UI', 17, 'bold'),
+            text_color=text_primary,
+        ).pack(pady=(10, 6))
+
+        pred_card = ctk.CTkFrame(
+            right,
+            fg_color=inset_bg,
+            corner_radius=12,
+            border_width=1,
+            border_color=border_subtle,
+        )
+        pred_card.pack(fill='x', padx=16, pady=(0, 8))
+        self.prediction = ctk.CTkLabel(
+            pred_card,
+            text='-',
+            font=('Segoe UI', 58, 'bold'),
+            text_color='#4ADE80',
+        )
+        self.prediction.pack(pady=(6, 0))
+        self.status = ctk.CTkLabel(
+            pred_card,
+            text='Waiting for camera',
+            font=('Segoe UI', 12, 'bold'),
+            text_color=text_secondary,
+        )
+        self.status.pack(pady=(0, 8))
+
+        self.progress = ctk.CTkProgressBar(
+            right,
+            height=10,
+            corner_radius=6,
+            fg_color='#1E293B',
+            progress_color=accent_cyan,
+            border_width=0,
+        )
+        self.progress.pack(fill='x', padx=20, pady=(2, 8))
         self.progress.set(0)
-        self.auto_switch = ctk.CTkSwitch(right, text='Automatic letter capture', command=self.toggle_auto)
-        self.auto_switch.pack(pady=6)
+
+        metrics_card = ctk.CTkFrame(
+            right,
+            fg_color=navy_header,
+            corner_radius=10,
+            border_width=1,
+            border_color=border_soft,
+        )
+        metrics_card.pack(fill='x', padx=16, pady=(0, 8))
+        self.details = ctk.CTkLabel(
+            metrics_card,
+            text='Hands: 0 | FPS: 0',
+            font=('Consolas', 11),
+            text_color=text_secondary,
+            justify='center',
+        )
+        self.details.pack(pady=6)
+
+        controls_card = ctk.CTkFrame(
+            right,
+            fg_color=subcard_bg,
+            corner_radius=10,
+            border_width=1,
+            border_color=border_soft,
+        )
+        controls_card.pack(fill='x', padx=16, pady=(0, 8))
+        self.auto_switch = ctk.CTkSwitch(
+            controls_card,
+            text='Automatic letter capture',
+            command=self.toggle_auto,
+            font=('Segoe UI', 13),
+            text_color='#E2E8F0',
+            fg_color='#1E293B',
+            progress_color=accent_cyan,
+            button_color=text_primary,
+            button_hover_color=accent_cyan_bright,
+        )
+        self.auto_switch.pack(anchor='w', padx=14, pady=(8, 4))
         self.auto_switch.select()
-        self.slot_switch = ctk.CTkSwitch(right, text='Try both hand slots (experimental)')
-        self.slot_switch.pack(pady=6)
+        self.slot_switch = ctk.CTkSwitch(
+            controls_card,
+            text='Try both hand slots (experimental)',
+            font=('Segoe UI', 13),
+            text_color='#E2E8F0',
+            fg_color='#1E293B',
+            progress_color=accent_blue,
+            button_color=text_primary,
+            button_hover_color='#60A5FA',
+        )
+        self.slot_switch.pack(anchor='w', padx=14, pady=(4, 8))
         self.slot_switch.select()
-        self.add_button = ctk.CTkButton(right, text='Add Letter Manually', command=self.add_letter, state='disabled')
-        self.add_button.pack(pady=8)
-        ctk.CTkLabel(right, text='Hold sign for 1 second.\nRemove hands briefly to repeat a letter.', wraplength=300).pack(pady=5)
-        bottom = ctk.CTkFrame(self)
-        bottom.pack(side='bottom', fill='x', padx=12, pady=6)
-        ctk.CTkLabel(bottom, text='Recognized Text', font=('Arial', 20, 'bold')).pack(pady=5)
-        self.textbox = ctk.CTkTextbox(bottom, height=100, font=('Arial', 24), wrap='word')
-        self.textbox.pack(fill='x', padx=12, pady=5)
-        self.textbox.configure(state='disabled')
-        buttons = ctk.CTkFrame(bottom, fg_color='transparent')
-        buttons.pack(pady=8)
-        for label, command in [('Space', self.add_space), ('Backspace', self.backspace), ('Clear Text', self.clear_text), ('Speak Text', self.speak_text)]:
-            ctk.CTkButton(buttons, text=label, command=command, width=125).pack(side='left', padx=4)
-        panel.pack(fill='both', expand=True, padx=12, pady=4)
+
+        self.add_button = ctk.CTkButton(
+            right,
+            text='Add Letter Manually',
+            command=self.add_letter,
+            state='disabled',
+            height=36,
+            corner_radius=9,
+            font=('Segoe UI', 13, 'bold'),
+            fg_color=accent_blue,
+            hover_color=accent_blue_hover,
+            text_color=text_primary,
+            text_color_disabled=text_muted,
+        )
+        self.add_button.pack(fill='x', padx=16, pady=(0, 6))
+
+        ctk.CTkLabel(
+            right,
+            text='Hold sign for 1 second.\nRemove hands briefly to repeat a letter.',
+            font=('Segoe UI', 11),
+            text_color=text_muted,
+            wraplength=300,
+            justify='center',
+        ).pack(pady=(0, 8))
+
+        panel.pack(fill='both', expand=True, padx=14, pady=2)
         self.bind('<Return>', lambda event: self.add_letter())
         self.bind('<space>', lambda event: self.add_space())
 
@@ -118,6 +410,12 @@ class ISLApp(ctk.CTk):
     def start_camera(self):
         if self.running:
             return
+        self.camera_badge.configure(
+            text='● Initializing Camera',
+            text_color='#38BDF8',
+            fg_color='#0C2D48',
+        )
+        self.update_idletasks()
         self.cap = cv2.VideoCapture(0, cv2.CAP_DSHOW)
         self.cap.set(cv2.CAP_PROP_FRAME_WIDTH, 640)
         self.cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 480)
@@ -125,8 +423,18 @@ class ISLApp(ctk.CTk):
             self.cap.release()
             self.cap = None
             self.status.configure(text='Unable to open camera')
+            self.camera_badge.configure(
+                text='● Camera Inactive',
+                text_color='#94A3B8',
+                fg_color='#13203B',
+            )
             return
         self.running = True
+        self.camera_badge.configure(
+            text='● Camera Active',
+            text_color='#22D3EE',
+            fg_color='#083344',
+        )
         self.history.clear()
         self.reset_capture()
         self.previous_time = time.perf_counter()
@@ -143,10 +451,15 @@ class ISLApp(ctk.CTk):
         self.history.clear()
         self.reset_capture()
         self.current_letter = ''
-        self.video.configure(image=None, text='Camera is OFF')
+        self.video.configure(image='', text='Camera is OFF')
         self.video.image = None
         self.prediction.configure(text='-')
         self.status.configure(text='Camera stopped')
+        self.camera_badge.configure(
+            text='● Camera Inactive',
+            text_color='#94A3B8',
+            fg_color='#13203B',
+        )
         self.details.configure(text='Hands: 0 | FPS: 0')
         self.progress.set(0)
         self.add_button.configure(state='disabled')
