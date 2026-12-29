@@ -1,0 +1,34 @@
+# ============================================================
+# SignBridge Web — deployment dependencies
+# Target: Python 3.11 on Render (Linux / manylinux_2_28_x86_64)
+#
+# Build command:  pip install -r requirements-web.txt
+# Start command:  gunicorn --bind 0.0.0.0:$PORT web_app:app
+#
+# Python version: pin to 3.11 via a .python-version file
+# containing the single line:  3.11
+# ============================================================
+
+# Web framework + production server
+flask==3.1.0
+gunicorn==23.0.0
+
+# MediaPipe 0.10.21 requires numpy<2 and ships its own opencv-contrib-python.
+# We override opencv to the headless variant so there is no X11 dependency on
+# the server, then pin numpy below 2 to satisfy mediapipe's constraint.
+mediapipe==0.10.21
+
+# headless OpenCV — no GUI / no X11 required (Linux-safe).
+# Must be installed AFTER mediapipe because mediapipe pulls in
+# opencv-contrib-python; pip will reconcile to the headless variant.
+opencv-python-headless==4.10.0.84
+
+# numpy < 2 required by mediapipe 0.10.21
+numpy==1.26.4
+
+# ML model — must match the version the bundle was saved with
+scikit-learn==1.6.1
+joblib==1.4.2
+
+# Image handling
+Pillow==10.4.0

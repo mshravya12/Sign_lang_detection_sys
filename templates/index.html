@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SignBridge — Real-Time ISL Recognition</title>
+  <link rel="stylesheet" href="/static/css/style.css" />
+</head>
+<body>
+
+<div class="app-wrapper">
+
+  <!-- ================================================================
+       HEADER
+  ================================================================= -->
+  <header class="header">
+    <div class="brand-box">
+      <div class="title-row">
+        <span class="brand-name">SignBridge</span>
+        <span class="brand-badge">ISL A–Z</span>
+      </div>
+      <span class="brand-sub">Real-Time Indian Sign Language Recognition</span>
+    </div>
+    <span class="camera-badge" id="camera-badge">● Camera Inactive</span>
+  </header>
+
+  <!-- ================================================================
+       MAIN WORKSPACE
+  ================================================================= -->
+  <div class="workspace">
+
+    <!-- ---- LEFT: Webcam ----------------------------------------- -->
+    <div class="card left-panel">
+
+      <div class="panel-header">
+        <span class="panel-title">Live Webcam</span>
+        <span class="panel-sub">MediaPipe Landmarks</span>
+      </div>
+
+      <div class="video-wrapper">
+        <!-- Hidden video element used as canvas source -->
+        <video id="webcam-video" autoplay muted playsinline></video>
+        <!-- Canvas shows video + landmark overlay -->
+        <canvas id="webcam-canvas" width="640" height="480"></canvas>
+        <span class="video-off-label" id="video-off-label">Camera is OFF</span>
+      </div>
+
+      <div class="camera-controls">
+        <button class="btn btn-green btn-lg" id="btn-start">Start Camera</button>
+        <button class="btn btn-red   btn-lg" id="btn-stop"  disabled>Stop Camera</button>
+      </div>
+
+    </div><!-- /left-panel -->
+
+    <!-- ---- RIGHT: Controls -------------------------------------- -->
+    <div class="card right-panel">
+
+      <p class="section-title">Detected Alphabet</p>
+
+      <!-- Large letter display -->
+      <div class="pred-card">
+        <div class="pred-letter uncertain" id="pred-letter">-</div>
+        <div class="pred-status" id="pred-status">Waiting for camera</div>
+      </div>
+
+      <!-- Confirmation card -->
+      <div class="confirm-card">
+        <div class="confirm-top">
+          <span class="confirm-label">Pending:</span>
+          <span class="confirm-pending-letter" id="confirm-pending-letter">-</span>
+          <span class="confirm-status-text" id="confirm-status-text">Confirmation: Off</span>
+        </div>
+        <div class="confirm-btns">
+          <button class="btn btn-green btn-sm" id="btn-accept" disabled>Accept Letter</button>
+          <button class="btn btn-red   btn-sm" id="btn-reject" disabled>Reject Letter</button>
+        </div>
+      </div>
+
+      <!-- Hold-progress bar -->
+      <div class="progress-wrap">
+        <div class="progress-bar-bg">
+          <div class="progress-bar-fill" id="progress-fill"></div>
+        </div>
+      </div>
+
+      <!-- Metrics -->
+      <div class="metrics-card">
+        <pre class="metrics-text" id="metrics-text">Hands: 0 | FPS: 0</pre>
+      </div>
+
+      <!-- Toggle switches -->
+      <div class="controls-card">
+
+        <div class="toggle-row">
+          <label class="toggle-switch">
+            <input type="checkbox" id="toggle-auto" checked />
+            <span class="toggle-track"></span>
+          </label>
+          <span class="toggle-label">Automatic letter capture</span>
+        </div>
+
+        <div class="toggle-row">
+          <label class="toggle-switch">
+            <input type="checkbox" id="toggle-slots" checked />
+            <span class="toggle-track"></span>
+          </label>
+          <span class="toggle-label">Try both hand slots (experimental)</span>
+        </div>
+
+        <div class="toggle-row">
+          <label class="toggle-switch">
+            <input type="checkbox" id="toggle-confirm" />
+            <span class="toggle-track"></span>
+          </label>
+          <span class="toggle-label">Letter Confirmation Mode</span>
+        </div>
+
+        <div class="toggle-row">
+          <label class="toggle-switch">
+            <input type="checkbox" id="toggle-mirror" checked />
+            <span class="toggle-track"></span>
+          </label>
+          <span class="toggle-label">Mirror preview (selfie mode)</span>
+        </div>
+
+        <div class="toggle-row">
+          <label class="toggle-switch">
+            <input type="checkbox" id="toggle-debug" />
+            <span class="toggle-track"></span>
+          </label>
+          <span class="toggle-label">Debug overlay</span>
+        </div>
+
+      </div><!-- /controls-card -->
+
+      <!-- Debug panel (hidden by default) -->
+      <div class="debug-panel" id="debug-panel" style="display:none">
+        <div class="debug-title">Debug — raw per-frame output</div>
+        <div class="debug-row">
+          <span class="debug-key">Raw prediction:</span>
+          <span class="debug-val" id="dbg-raw-letter">-</span>
+        </div>
+        <div class="debug-row">
+          <span class="debug-key">Raw margin:</span>
+          <span class="debug-val" id="dbg-raw-margin">-</span>
+        </div>
+        <div class="debug-row">
+          <span class="debug-key">Hands detected:</span>
+          <span class="debug-val" id="dbg-hand-count">-</span>
+        </div>
+        <div class="debug-row">
+          <span class="debug-key">Round-trip:</span>
+          <span class="debug-val" id="dbg-frame-time">- ms</span>
+        </div>
+        <div class="debug-row">
+          <span class="debug-key">Mirror:</span>
+          <span class="debug-val" id="dbg-mirror-status">-</span>
+        </div>
+        <div class="debug-row debug-row--wide">
+          <span class="debug-key">Top 3:</span>
+          <span class="debug-val debug-top3" id="dbg-top3">—</span>
+        </div>
+      </div><!-- /debug-panel -->
+
+      <!-- Manual add button -->
+      <div class="add-letter-btn">
+        <button class="btn btn-blue btn-md btn-full" id="btn-add-letter" disabled>
+          Add Letter Manually
+        </button>
+      </div>
+
+      <p class="hint-text">
+        Hold sign for 1 second.<br>
+        Remove hands briefly to repeat a letter.
+      </p>
+
+    </div><!-- /right-panel -->
+
+  </div><!-- /workspace -->
+
+  <!-- ================================================================
+       BOTTOM: Recognized Text
+  ================================================================= -->
+  <div class="bottom-panel">
+    <div class="bottom-header">
+      <span class="bottom-title">Recognized Text</span>
+      <span class="bottom-hint">Enter: Add Letter &nbsp;•&nbsp; Space: Add Space</span>
+    </div>
+
+    <textarea
+      id="text-output"
+      class="text-output"
+      readonly
+      placeholder="Recognized letters will appear here…"
+    ></textarea>
+
+    <div class="text-buttons">
+      <button class="btn btn-neutral btn-md" id="btn-space">Space</button>
+      <button class="btn btn-neutral btn-md" id="btn-backspace">Backspace</button>
+      <button class="btn btn-danger  btn-md" id="btn-clear">Clear Text</button>
+      <button class="btn btn-sky     btn-md" id="btn-speak">Speak Text</button>
+    </div>
+  </div>
+
+</div><!-- /app-wrapper -->
+
+<!-- Toast notification -->
+<div id="toast"></div>
+
+<script src="/static/js/app.js"></script>
+</body>
+</html>
